@@ -107,16 +107,14 @@ typedef struct {
 } QRColor;
 
 typedef struct {
-    int scale;              
-    int border;             
-    QRColor foreground;    
-    QRColor background;   
-    bool force_grayscale;  
+    int scale;
+    int border;
+    QRColor foreground;
+    QRColor background;
+    bool force_grayscale;
 } QrImageConfig;
 
 extern const QrImageConfig QR_DEFAULT_CONFIG;
-
-bool writeQrImageEx(const uint8_t qrcode[], const char *filename, const QrImageConfig *config);
 
 
 /*---- Macro constants and functions ----*/
@@ -369,6 +367,13 @@ int qrcodegen_getSize(const uint8_t qrcode[]);
  * If the given coordinates are out of bounds, then false (light) is returned.
  */
 bool qrcodegen_getModule(const uint8_t qrcode[], int x, int y);
+
+/*
+ * Writes a QR Code as a PNG image to the given file.
+ * Returns true if successful, false otherwise.
+ * The given configuration is used to determine the colors of the QR Code.
+*/
+bool writeQrImageEx(const uint8_t qrcode[], const char *filename, const QrImageConfig *config);
 
 
 #ifdef __cplusplus

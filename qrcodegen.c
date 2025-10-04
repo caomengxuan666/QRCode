@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "qrcodegen.h"
+#define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "include/stb_image_write.h"
 
 #ifndef QRCODEGEN_TEST
@@ -1016,31 +1017,31 @@ bool writeQrImageEx(const uint8_t qrcode[], const char *filename, const QrImageC
         return false;
     }
 
-    int scale = config->scale > 0 ? config->scale : 8;
-    int border = config->border >= 0 ? config->border : 4;
+    if (config->scale <= 0 || config->border < 0) {
+        fprintf(stderr, "Invalid scale or border in QrImageConfig.\n");
+        return false;
+    }
 
+    int scale = config->scale;
+    int border = config->border;
     int qrSize = qrcodegen_getSize(qrcode);
     int totalModules = qrSize + 2 * border;
     int imgSize = totalModules * scale;
 
-    // 确定通道数
-    int channels = (config->force_grayscale || 
-                    (config->foreground.r == config->foreground.g && 
-                     config->foreground.g == config->foreground.b &&
-                     config->background.r == config->background.g && 
-                     config->background.g == config->background.b)) ? 1 : 3;
+    bool fg_is_gray = (config->foreground.r == config->foreground.g && config->foreground.g == config->foreground.b);
+    bool bg_is_gray = (config->background.r == config->background.g && config->background.g == config->background.b);
+    int channels = (config->force_grayscale || (fg_is_gray && bg_is_gray)) ? 1 : 3;
 
-    size_t pixelSize = imgSize * imgSize * channels;
+    size_t pixelSize = (size_t)imgSize * imgSize * channels;
     uint8_t *pixels = malloc(pixelSize);
     if (!pixels) {
         perror("malloc");
         return false;
     }
 
-    // 初始化为背景色
+    // Initialize background
     if (channels == 1) {
-        uint8_t bg = config->background.r; // 灰度取 R 通道
-        memset(pixels, bg, pixelSize);
+        memset(pixels, config->background.r, pixelSize);
     } else {
         for (int i = 0; i < imgSize * imgSize; i++) {
             pixels[i * 3 + 0] = config->background.r;
@@ -1049,14 +1050,12 @@ bool writeQrImageEx(const uint8_t qrcode[], const char *filename, const QrImageC
         }
     }
 
-    // 绘制二维码模块（跳过边框区域）
+    // Draw QR modules
     for (int y = 0; y < qrSize; y++) {
         for (int x = 0; x < qrSize; x++) {
             if (qrcodegen_getModule(qrcode, x, y)) {
-                // 计算在图像中的起始像素位置（考虑边框）
                 int startX = (x + border) * scale;
                 int startY = (y + border) * scale;
-
                 for (int dy = 0; dy < scale; dy++) {
                     for (int dx = 0; dx < scale; dx++) {
                         int px = startX + dx;
@@ -1077,13 +1076,12 @@ bool writeQrImageEx(const uint8_t qrcode[], const char *filename, const QrImageC
 
     int stride = imgSize * channels;
     int result = stbi_write_png(filename, imgSize, imgSize, channels, pixels, stride);
-
     free(pixels);
+
     if (!result) {
         fprintf(stderr, "Failed to write PNG file: %s\n", filename);
         return false;
     }
-
     return true;
 }
 
